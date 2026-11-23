@@ -16,6 +16,7 @@ import DraggableFlatList, {
 import type { GestureType } from "react-native-gesture-handler";
 import { useUnistyles } from "react-native-unistyles";
 import { useContentDrag } from "@/components/ui/content-drag";
+import { DraggableGestureHostPresentedContext } from "./draggable-gesture-host";
 import { createDragHold } from "./drag-reorder/drag-hold";
 import { movedItemKey } from "./drag-reorder/native-drop";
 import type {
@@ -111,7 +112,6 @@ export function DraggableList<T>({
   onRefresh,
   extraData,
   simultaneousGestureRef,
-  gestureHostPresented,
   waitFor,
   onDragBegin: onDragBeginProp,
   nestable = false,
@@ -124,6 +124,7 @@ export function DraggableList<T>({
   const dragGestureRef = useRef<GestureType | undefined>(undefined);
   // Passive effects run after the list's gesture detector has attached and filled the ref.
   useEffect(() => attachContentDrag?.(dragGestureRef), [attachContentDrag]);
+  const gestureHostPresented = useContext(DraggableGestureHostPresentedContext);
 
   // Pass the ref directly to DraggableFlatList - it handles gesture
   // coordination internally for nestable lists.

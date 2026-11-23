@@ -5,11 +5,21 @@ import { useHardwareKeyboardPresent } from "@/keyboard";
 import { useAddHost } from "@/hosts/add-host";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ComponentType, ReactNode } from "react";
-import { Alert, Pressable, ScrollView, View, type PressableStateCallbackType } from "react-native";
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet as RNStyleSheet,
+  View,
+  useWindowDimensions,
+  type PressableStateCallbackType,
+} from "react-native";
+import { Gesture } from "react-native-gesture-handler";
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import { useNavigation, useRouter } from "expo-router";
 import { useFocusEffect, usePreventRemove } from "expo-router/react-navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { StyleSheet, useUnistyles } from "react-native-unistyles";
+import { StyleSheet, useUnistyles, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Buffer } from "buffer";
@@ -124,12 +134,27 @@ import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
 import { ProviderDetailPage } from "@/provider-settings";
+import { SETTINGS_DESKTOP_DETAIL_MIN_WIDTH, useIsCompactFormFactor } from "@/constants/layout";
+import { resolveDesktopSidebarWidth } from "@/components/desktop-sidebar-layout";
+import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
 import {
-  SETTINGS_DESKTOP_DETAIL_MIN_WIDTH,
-  SETTINGS_DESKTOP_SIDEBAR_WIDTH,
-  useIsCompactFormFactor,
-} from "@/constants/layout";
-import { density, densityIconSize } from "@/styles/density";
+  beginSidebarResize,
+  endSidebarResize,
+  resolveSidebarResizePreviewOffset,
+} from "@/components/sidebar-resize-activity";
+import {
+  hideSidebarResizeShift,
+  SidebarResizeCommittedEdge,
+  SidebarResizeShift,
+  useSidebarResizePreviewValues,
+  type SidebarResizePreviewValues,
+} from "@/components/sidebar-resize-preview";
+import {
+  SIDEBAR_RESIZE_ACTIVATION_OFFSET,
+  SIDEBAR_RESIZE_FAIL_OFFSET,
+} from "@/components/sidebar-resize-handle-layout";
+import { usePanelStore } from "@/stores/panel-store";
+import { density, densityIconBox, densityIconSize } from "@/styles/density";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
 import {
   type EnableBuiltInDaemonOption,
@@ -1090,6 +1115,8 @@ interface SettingsSidebarProps {
   onBackToWorkspace: () => void;
   activeHostServerId: string | null;
   layout: "desktop" | "mobile";
+  /** Native desktop drag. The detail pane shifts with these values; web passes null and follows live. */
+  resizeShift: SidebarResizePreviewValues | null;
 }
 
 function SettingsSidebar({
@@ -1101,6 +1128,7 @@ function SettingsSidebar({
   onBackToWorkspace,
   activeHostServerId,
   layout,
+  resizeShift,
 }: SettingsSidebarProps) {
   const { theme, rt } = useUnistyles();
   const { t } = useTranslation();
@@ -1117,10 +1145,85 @@ function SettingsSidebar({
   const insets = useSafeAreaInsets();
   const isDesktop = layout === "desktop";
   const sidebarScroll = useSettingsSidebarScroll(isDesktop);
+  const sidebarWidth = usePanelStore((state) => state.sidebarWidth);
+  const setSidebarWidth = usePanelStore((state) => state.setSidebarWidth);
+  const { width: windowWidth } = useWindowDimensions();
+  const viewportWidth = windowWidth - insets.left - insets.right;
+  const visibleSidebarWidth = resolveDesktopSidebarWidth({
+    requestedWidth: sidebarWidth,
+    viewportWidth,
+  });
   const outerContainerStyle = useMemo(
     () => [isDesktop ? sidebarStyles.desktopContainer : sidebarStyles.mobileContainer],
     [isDesktop],
   );
+  const resizeWidth = useSharedValue(visibleSidebarWidth);
+  const resizeStartWidth = useSharedValue(visibleSidebarWidth);
+  const targetWidth = useSharedValue(visibleSidebarWidth);
+  const resizePressed = useSharedValue(false);
+  // On native the drag holds the committed width and shifts the detail pane, so the rows and the
+  // detail lay out once, when the drag ends. Web follows the drag live.
+  const heldPreview = isNative ? resizeShift : null;
+  useEffect(() => {
+    resizeWidth.value = visibleSidebarWidth;
+  }, [resizeWidth, visibleSidebarWidth]);
+  const resizeGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .hitSlop({ left: 8, right: 8, top: 0, bottom: 0 })
+        .activeOffsetX([-SIDEBAR_RESIZE_ACTIVATION_OFFSET, SIDEBAR_RESIZE_ACTIVATION_OFFSET])
+        .failOffsetY([-SIDEBAR_RESIZE_FAIL_OFFSET, SIDEBAR_RESIZE_FAIL_OFFSET])
+        .onBegin(() => {
+          resizePressed.value = true;
+        })
+        .onStart((event) => {
+          runOnJS(beginSidebarResize)();
+          resizeStartWidth.value = resizeWidth.value - event.translationX;
+          targetWidth.value = resizeWidth.value;
+          if (heldPreview) {
+            heldPreview.offset.value = 0;
+            heldPreview.visible.value = true;
+          }
+        })
+        .onUpdate((event) => {
+          targetWidth.value = resolveDesktopSidebarWidth({
+            requestedWidth: resizeStartWidth.value + event.translationX,
+            viewportWidth,
+          });
+          if (heldPreview) {
+            heldPreview.offset.value = resolveSidebarResizePreviewOffset({
+              grows: "right",
+              committedWidth: resizeWidth.value,
+              targetWidth: targetWidth.value,
+            });
+          } else {
+            resizeWidth.value = targetWidth.value;
+          }
+        })
+        .onEnd((_event, success) => {
+          // The width lands in the frame that returns the shift to 0, before React acknowledges it.
+          if (success) resizeWidth.value = targetWidth.value;
+          if (heldPreview) hideSidebarResizeShift(heldPreview);
+          if (success) runOnJS(setSidebarWidth)(targetWidth.value);
+          runOnJS(endSidebarResize)();
+        })
+        .onFinalize((_event, success) => {
+          if (!success) resizeWidth.value = visibleSidebarWidth;
+          if (heldPreview) hideSidebarResizeShift(heldPreview);
+          resizePressed.value = false;
+        }),
+    [
+      heldPreview,
+      resizePressed,
+      resizeStartWidth,
+      resizeWidth,
+      setSidebarWidth,
+      targetWidth,
+      viewportWidth,
+      visibleSidebarWidth,
+    ],
+  );
+  const resizeAnimatedStyle = useAnimatedStyle(() => ({ width: resizeWidth.value }));
   const innerContainerStyle = useMemo(
     () => [{ flex: 1 }, isDesktop ? { paddingTop: insets.top } : null],
     [insets.top, isDesktop],
@@ -1213,13 +1316,20 @@ function SettingsSidebar({
     </>
   );
 
-  return (
+  const sidebar = (
     <View
       accessibilityLabel={t("settings.title")}
       role="navigation"
       style={outerContainerStyle}
       testID="settings-sidebar"
     >
+      {isDesktop ? (
+        <SidebarResizeCommittedEdge
+          preview={heldPreview}
+          color={theme.colors.border}
+          edge="right"
+        />
+      ) : null}
       {isDesktop ? (
         <View style={innerContainerStyle}>
           <View style={sidebarStyles.sidebarDragArea}>
@@ -1245,6 +1355,20 @@ function SettingsSidebar({
         sidebarBody
       )}
     </View>
+  );
+
+  if (!isDesktop) return sidebar;
+  return (
+    <Animated.View style={[resizeStyles.container, resizeAnimatedStyle]}>
+      {sidebar}
+      <SidebarResizeHandle
+        edge="right"
+        gesture={resizeGesture}
+        pressed={resizePressed}
+        held={heldPreview?.visible}
+        testID="settings-sidebar-resize-handle"
+      />
+    </Animated.View>
   );
 }
 
@@ -1332,6 +1456,7 @@ function SettingsDetailPane({
   detailTitle,
   detailActions,
   detailWidth,
+  resizePreview,
   onBack,
   onRegisterBeforeLeave,
   content,
@@ -1341,6 +1466,7 @@ function SettingsDetailPane({
   detailTitle: string | undefined;
   detailActions: React.ReactNode;
   detailWidth: React.ComponentProps<typeof PageLayout>["width"];
+  resizePreview: SidebarResizePreviewValues;
   onBack: () => void;
   onRegisterBeforeLeave: (guard: SettingsBeforeLeaveGuard | null) => void;
   content: React.ReactNode;
@@ -1352,32 +1478,39 @@ function SettingsDetailPane({
       ? undefined
       : detailTitle;
 
+  const pane = (
+    <View
+      style={isCompactLayout ? desktopStyles.compactContentPane : desktopStyles.contentPane}
+      testID={isCompactLayout ? undefined : "settings-detail-pane"}
+    >
+      {isStandaloneAgentProfilesView ? (
+        <HostAgentProfilesPage
+          serverId={view.serverId}
+          onBack={isCompactLayout ? onBack : undefined}
+          onRegisterBeforeLeave={onRegisterBeforeLeave}
+        />
+      ) : (
+        <PageLayout
+          // A project or provider page draws its own title on desktop, naming the list it came from.
+          title={pageTitle}
+          onBack={isCompactLayout ? onBack : undefined}
+          actions={detailActions}
+          width={detailWidth}
+          titleTestID={isCompactLayout ? undefined : "settings-detail-header-title"}
+          testID={isCompactLayout ? undefined : "settings-detail-scroll-body"}
+        >
+          {content}
+        </PageLayout>
+      )}
+    </View>
+  );
   return (
     <WindowChromeRegion corners={isCompactLayout ? "both" : "top-right"}>
-      <View
-        style={isCompactLayout ? desktopStyles.compactContentPane : desktopStyles.contentPane}
-        testID={isCompactLayout ? undefined : "settings-detail-pane"}
-      >
-        {isStandaloneAgentProfilesView ? (
-          <HostAgentProfilesPage
-            serverId={view.serverId}
-            onBack={isCompactLayout ? onBack : undefined}
-            onRegisterBeforeLeave={onRegisterBeforeLeave}
-          />
-        ) : (
-          <PageLayout
-            // A project or provider page draws its own title on desktop, naming the list it came from.
-            title={pageTitle}
-            onBack={isCompactLayout ? onBack : undefined}
-            actions={detailActions}
-            width={detailWidth}
-            titleTestID={isCompactLayout ? undefined : "settings-detail-header-title"}
-            testID={isCompactLayout ? undefined : "settings-detail-scroll-body"}
-          >
-            {content}
-          </PageLayout>
-        )}
-      </View>
+      {isNative ? (
+        <SettingsDetailResizeShift preview={resizePreview}>{pane}</SettingsDetailResizeShift>
+      ) : (
+        pane
+      )}
     </WindowChromeRegion>
   );
 }
@@ -1402,6 +1535,8 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   const appVersion = resolveAppVersion();
   const appVersionText = formatVersionWithPrefix(appVersion);
   const isCompactLayout = useIsCompactFormFactor();
+  const sidebarResize = useSidebarResizePreviewValues();
+  const heldSidebarResize = isNative && !isCompactLayout ? sidebarResize : null;
   const onContentLayout = useSettingsContentPresented();
   const insets = useSafeAreaInsets();
   const insetBottomStyle = useMemo(() => ({ paddingBottom: insets.bottom }), [insets.bottom]);
@@ -1751,6 +1886,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
             onBackToWorkspace={handleBackToWorkspace}
             activeHostServerId={activeHostServerId}
             layout="mobile"
+            resizeShift={null}
           />
         </ScrollView>
       </View>
@@ -1774,6 +1910,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
               onBackToWorkspace={handleBackToWorkspace}
               activeHostServerId={activeHostServerId}
               layout="desktop"
+              resizeShift={heldSidebarResize}
             />
           </WindowChromeRegion>
         )}
@@ -1783,6 +1920,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
           detailTitle={detailTitle}
           detailActions={detailActions}
           detailWidth={detailWidth}
+          resizePreview={sidebarResize}
           onBack={handleBackFromDetail}
           onRegisterBeforeLeave={registerBeforeLeave}
           content={content}
@@ -1888,12 +2026,53 @@ const desktopStyles = StyleSheet.create({
   },
 });
 
+// The detail pane is the later sibling. Shifting it left covers the sidebar, whose container
+// stacks above the row, so the shift paints over that container while the finger is down.
+const SettingsDetailResizeShift = withUnistyles(
+  function SettingsDetailResizeShift({
+    children,
+    preview,
+    leadingFill,
+    trailingFill,
+    borderColor,
+    gripColor,
+  }: {
+    children: ReactNode;
+    preview: SidebarResizePreviewValues;
+    leadingFill: string;
+    trailingFill: string;
+    borderColor: string;
+    gripColor: string;
+  }) {
+    return (
+      <SidebarResizeShift
+        preview={preview}
+        leadingFill={leadingFill}
+        trailingFill={trailingFill}
+        borderColor={borderColor}
+        gripColor={gripColor}
+        layout="fill"
+        coverNeighbor
+      >
+        {children}
+      </SidebarResizeShift>
+    );
+  },
+  (theme) => ({
+    leadingFill: theme.colors.surfaceSidebar,
+    trailingFill: theme.colors.background,
+    borderColor: theme.colors.border,
+    gripColor: theme.colors.accent,
+  }),
+);
+
+const resizeStyles = RNStyleSheet.create({
+  container: { position: "relative", flexShrink: 0, zIndex: 1 },
+});
+
 const sidebarStyles = StyleSheet.create((theme) => ({
   desktopContainer: {
-    width: SETTINGS_DESKTOP_SIDEBAR_WIDTH,
-    flexShrink: 1,
-    borderRightWidth: 1,
-    borderRightColor: theme.colors.border,
+    flex: 1,
     backgroundColor: theme.colors.surfaceSidebar,
   },
   scrollBody: {
