@@ -2,6 +2,7 @@ import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import type { ModalComponent, ModalContentProps, ModalProps } from "@getpaseo/plugin/client/ui";
 import { usePluginRuntimeContextBridge } from "@getpaseo/plugin/client/host";
 import { createContext, useCallback, useContext, useMemo, useRef, type ReactNode } from "react";
+import type { ViewStyle } from "react-native";
 import { useAssistantFileLinkEnvironmentBridge } from "@/assistant-file-links";
 import { ToastApiProvider, useToast as useAppToast } from "@/contexts/toast-api-context";
 import { usePluginInstallationServerIdBridge } from "../installation-provider";
@@ -16,6 +17,14 @@ interface ModalContextValue {
 }
 
 const ModalContext = createContext<ModalContextValue | null>(null);
+const footerStyle: ViewStyle = {
+  paddingHorizontal: 0,
+  paddingVertical: 0,
+  borderTopWidth: 0,
+  flexDirection: "column",
+  alignItems: "stretch",
+  gap: 0,
+};
 
 function ModalRoot({ title, icon, open, onOpenChange, children }: ModalProps) {
   const onOpenChangeRef = useRef(onOpenChange);
@@ -38,6 +47,7 @@ function ModalContent({
   contentContainerStyle,
   scrollable = true,
   desktopSizing = "fill",
+  footer,
 }: ModalContentProps) {
   const modal = useModalContext();
   const queryClient = useQueryClient();
@@ -68,10 +78,16 @@ function ModalContent({
       contentStyle={contentContainerStyle}
       scrollable={scrollable}
       desktopHeight={scrollable || desktopSizing === "content" ? undefined : "85%"}
+      footer={footer}
+      footerContainerStyle={footerStyle}
+      stableFooterViewport
     >
       {children}
     </AdaptiveModalSheet>
   );
 }
 
-export const Modal: ModalComponent = Object.assign(ModalRoot, { Content: ModalContent });
+export const Modal: ModalComponent = Object.assign(ModalRoot, {
+  Content: ModalContent,
+  supportsFooter: true,
+});

@@ -40,10 +40,14 @@ export interface ModalContentProps {
   scrollable?: boolean;
   /** Default "fill" for caller-owned scroll areas. "content" sizes a desktop dialog to its contents. */
   desktopSizing?: "fill" | "content";
+  /** A fixed action bar outside the body viewport. */
+  footer?: ReactNode;
 }
 
 export interface ModalComponent extends FunctionComponent<ModalProps> {
   Content: ComponentType<ModalContentProps>;
+  /** This host supports the Content footer slot. */
+  supportsFooter?: boolean;
 }
 
 export type ToastVariant = "default" | "info" | "success" | "warning" | "error";
