@@ -21,7 +21,7 @@ import type { InstalledPlugin } from "@/plugins/types";
 import { pluginDisplayName } from "@/plugins/plugin-list";
 import { settingsStyles } from "@/styles/settings";
 import { usePluginActions } from "./actions";
-import { listingAuthor, listingAuthorAvatar, installedListingId } from "./listing";
+import { listingAuthor, listingAuthorAvatar, installedListingId, pluginIcon } from "./listing";
 import { updatePlugins, usePluginOperation } from "./operations";
 import { PluginRow } from "./plugin-row";
 import { usePluginUpdates, usePrefetchPluginListing } from "./queries";
@@ -116,7 +116,7 @@ function UpdateRow({
   return (
     <PluginRow
       name={name}
-      icon={listing?.icon}
+      icon={pluginIcon(plugin, listing)}
       description={plugin.description ?? listing?.description}
       meta={current && target ? `${current} → ${target}` : target}
       error={operation?.status === "failed" ? operation.error : undefined}
@@ -222,7 +222,7 @@ function InstalledRowContent({
       ) : null}
       <PluginRow
         name={name}
-        icon={listing?.icon}
+        icon={pluginIcon(plugin, listing)}
         badge={
           <>
             {Indicator && updateAvailable ? (
