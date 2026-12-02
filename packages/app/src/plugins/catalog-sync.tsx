@@ -5,8 +5,9 @@ import { useHostFeature } from "@/runtime/host-features";
 import { useEffect, useRef } from "react";
 import { useHostRuntimeIsConnected } from "@/runtime/host-runtime";
 import { pluginExecutionApprovals } from "./execution-approval";
+import { readCachedPluginCatalog, writeCachedPluginCatalog } from "./catalog-cache";
+import { syncPluginCatalog, type CachedPluginCatalogStore } from "./catalog-sync-model";
 import { pluginListQueryKey } from "./plugin-list";
-import { syncPluginCatalog } from "./catalog-sync-model";
 import { pluginRegistry } from "./registry";
 import {
   beginPluginCatalogLoad,
@@ -16,6 +17,12 @@ import {
   resetPluginCatalog,
   usePluginsFeature,
 } from "./timeline-paint";
+import { pluginTimelineExpectationStorage } from "./timeline-paint-storage";
+
+const cachedPluginCatalogStore: CachedPluginCatalogStore = {
+  read: readCachedPluginCatalog,
+  write: writeCachedPluginCatalog,
+};
 
 function hostHasTimelineTransformers(serverId: string): boolean {
   return pluginRegistry
@@ -46,7 +53,7 @@ export function PluginCatalogSync({
   });
 
   useEffect(() => {
-    beginPluginTimelineExpectationHydration();
+    beginPluginTimelineExpectationHydration(pluginTimelineExpectationStorage);
     const previousRetention = retention.current;
     const sameServer = previousRetention.serverId === serverId;
     const clientChanged =
@@ -73,18 +80,13 @@ export function PluginCatalogSync({
 
     if (pluginsFeature === false) {
       pluginRegistry.removeHost(serverId);
-      rememberPluginTimelineExpectation(serverId, false);
+      rememberPluginTimelineExpectation(serverId, false, pluginTimelineExpectationStorage);
       markPluginCatalogReady(serverId);
       return;
     }
 
     if (!audio || pluginsFeature !== true || !connected || !client) return;
 
-    const hasTransformers = hostHasTimelineTransformers(serverId);
-    beginPluginCatalogLoad(serverId, {
-      hasTransformers,
-      forceWait: clientChanged || featureBecameEnabled,
-    });
     return syncPluginCatalog({
       serverId,
       client,
@@ -98,8 +100,19 @@ export function PluginCatalogSync({
       onCatalogChanged: () => {
         void queryClient.invalidateQueries({ queryKey: pluginListQueryKey(serverId) });
       },
+      cachedCatalog: cachedPluginCatalogStore,
+      prepare: () => {
+        beginPluginCatalogLoad(serverId, {
+          hasTransformers: hostHasTimelineTransformers(serverId),
+          forceWait: clientChanged || featureBecameEnabled,
+        });
+      },
       onCatalogInstalled: () => {
-        rememberPluginTimelineExpectation(serverId, hostHasTimelineTransformers(serverId));
+        rememberPluginTimelineExpectation(
+          serverId,
+          hostHasTimelineTransformers(serverId),
+          pluginTimelineExpectationStorage,
+        );
         markPluginCatalogReady(serverId);
       },
       onCatalogFailed: () => {

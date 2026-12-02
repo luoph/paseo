@@ -269,38 +269,29 @@ export async function expectWholeCompletedCard(page: Page): Promise<void> {
   await expect(page.getByTestId("assistant-message")).toHaveCount(0);
 }
 
-export async function trackTimelineNativeRowSamples(page: Page) {
-  await page.addInitScript(() => {
-    const samples: Array<{ at: number; nativeRows: number }> = [];
-    Reflect.set(window, "timelinePaintSamples", samples);
-    const observer = new MutationObserver(() => {
-      const nativeRows = document.querySelectorAll('[data-testid="assistant-message"]').length;
-      samples.push({ at: performance.now(), nativeRows });
+export async function expectCachedCatalogTimelineBeforeNetworkRefresh(
+  page: Page,
+  info: TestInfo,
+  gate: Awaited<ReturnType<typeof installDaemonWebSocketGate>>,
+): Promise<void> {
+  gate.holdPluginCatalogResponses();
+  try {
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect.poll(() => gate.hasHeldPluginCatalogResponse()).toBe(true);
+    await expect(
+      page.getByRole("heading", { name: /^Assistant (streaming|complete)$/ }),
+    ).toBeVisible();
+    await expect(page.getByTestId("assistant-message")).toHaveCount(0);
+    await info.attach("cached-catalog-before-network", {
+      body: await page.screenshot(),
+      contentType: "image/png",
     });
-    observer.observe(document, { subtree: true, childList: true });
-  });
-  return {
-    async expectNoSourceRowsAppeared(info: TestInfo) {
-      const samples = await page.evaluate(() => {
-        const raw = Reflect.get(window, "timelinePaintSamples");
-        if (!Array.isArray(raw)) return [];
-        return raw.flatMap((entry) =>
-          entry &&
-          typeof entry === "object" &&
-          "nativeRows" in entry &&
-          typeof entry.nativeRows === "number"
-            ? [{ nativeRows: entry.nativeRows }]
-            : [],
-        );
-      });
-      await info.attach("catalog-delayed-dom-samples", {
-        body: JSON.stringify(samples),
-        contentType: "application/json",
-      });
-      expect(samples.every((sample) => sample.nativeRows === 0)).toBe(true);
-      await expect(page.getByTestId("assistant-message")).toHaveCount(0);
-    },
-  };
+  } finally {
+    gate.releaseHeldPluginCatalogResponses();
+  }
+  await expect(
+    page.getByRole("heading", { name: /^Assistant (streaming|complete)$/ }),
+  ).toBeVisible();
 }
 
 export async function expectBothConsecutiveTools(page: Page): Promise<void> {

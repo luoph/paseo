@@ -9,23 +9,7 @@ import {
   rememberPluginTimelineExpectation,
   resetPluginTimelinePaintState,
 } from "./timeline-paint";
-
-const storage = vi.hoisted(() => ({
-  raw: null as string | null,
-  getItem: null as (() => Promise<string | null>) | null,
-}));
-
-vi.mock("@react-native-async-storage/async-storage", () => ({
-  default: {
-    getItem: vi.fn(() => (storage.getItem ? storage.getItem() : Promise.resolve(storage.raw))),
-    setItem: vi.fn(async (_key: string, value: string) => {
-      storage.raw = value;
-    }),
-    removeItem: vi.fn(async () => {
-      storage.raw = null;
-    }),
-  },
-}));
+import { createTestPluginTimelineExpectationStorage } from "./test-timeline-paint-storage";
 
 describe("pluginTimelinePaint", () => {
   it("holds a chat that already has timeline plugins until the catalog is ready", () => {
@@ -114,14 +98,12 @@ describe("pluginTimelinePaint", () => {
 describe("plugin timeline paint state", () => {
   afterEach(() => {
     resetPluginTimelinePaintState();
-    storage.raw = null;
-    storage.getItem = null;
     vi.useRealTimers();
   });
 
   it("restores a remembered timeline plugin and holds the chat until the catalog settles", async () => {
-    storage.raw = JSON.stringify({ host: true });
-    beginPluginTimelineExpectationHydration();
+    const storage = createTestPluginTimelineExpectationStorage(JSON.stringify({ host: true }));
+    beginPluginTimelineExpectationHydration(storage);
     await Promise.resolve();
     await Promise.resolve();
 
@@ -136,8 +118,8 @@ describe("plugin timeline paint state", () => {
 
   it("falls back to source rows when the catalog does not settle", async () => {
     vi.useFakeTimers();
-    storage.raw = JSON.stringify({ host: true });
-    beginPluginTimelineExpectationHydration();
+    const storage = createTestPluginTimelineExpectationStorage(JSON.stringify({ host: true }));
+    beginPluginTimelineExpectationHydration(storage);
     await Promise.resolve();
     await Promise.resolve();
     beginPluginCatalogLoad("host", { hasTransformers: false, forceWait: false });
@@ -148,14 +130,15 @@ describe("plugin timeline paint state", () => {
   });
 
   it("remembers that a host has no timeline plugins", async () => {
-    beginPluginTimelineExpectationHydration();
+    const storage = createTestPluginTimelineExpectationStorage();
+    beginPluginTimelineExpectationHydration(storage);
     await Promise.resolve();
-    rememberPluginTimelineExpectation("host", false);
+    rememberPluginTimelineExpectation("host", false, storage);
     await Promise.resolve();
     await Promise.resolve();
 
     resetPluginTimelinePaintState();
-    beginPluginTimelineExpectationHydration();
+    beginPluginTimelineExpectationHydration(storage);
     await Promise.resolve();
     await Promise.resolve();
     beginPluginCatalogLoad("host", { hasTransformers: false, forceWait: false });
@@ -164,24 +147,39 @@ describe("plugin timeline paint state", () => {
   });
 
   it("preserves stored hosts and newer in-memory answers when saving before hydration finishes", async () => {
-    const read = Promise.withResolvers<string | null>();
-    storage.getItem = () => read.promise;
-    beginPluginTimelineExpectationHydration();
+    const storage = createTestPluginTimelineExpectationStorage();
+    storage.holdRead();
+    beginPluginTimelineExpectationHydration(storage);
 
-    rememberPluginTimelineExpectation("host-b", false);
-    rememberPluginTimelineExpectation("host-a", false);
+    rememberPluginTimelineExpectation("host-b", false, storage);
+    rememberPluginTimelineExpectation("host-a", false, storage);
     expect(storage.raw).toBeNull();
 
-    read.resolve(JSON.stringify({ "host-a": true, "host-c": true }));
+    storage.releaseRead(JSON.stringify({ "host-a": true, "host-c": true }));
     await expect
       .poll(() => storage.raw)
       .toBe(JSON.stringify({ "host-b": false, "host-a": false, "host-c": true }));
 
     resetPluginTimelinePaintState();
-    storage.getItem = null;
-    beginPluginTimelineExpectationHydration();
+    beginPluginTimelineExpectationHydration(storage);
     await expect.poll(() => readPluginTimelinePaint("host-c", null)).toBe("wait");
     expect(readPluginTimelinePaint("host-a", true)).toBe("paint");
     expect(readPluginTimelinePaint("host-b", true)).toBe("paint");
+  });
+
+  it("still waits for a slow storage read before persisting after the hydration timeout", async () => {
+    vi.useFakeTimers();
+    const storage = createTestPluginTimelineExpectationStorage();
+    storage.holdRead();
+    beginPluginTimelineExpectationHydration(storage);
+
+    await vi.advanceTimersByTimeAsync(2_000);
+    rememberPluginTimelineExpectation("host-b", false, storage);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.raw).toBeNull();
+
+    storage.releaseRead(JSON.stringify({ "host-c": true }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(storage.raw).toBe(JSON.stringify({ "host-b": false, "host-c": true }));
   });
 });

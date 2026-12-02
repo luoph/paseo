@@ -1,9 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useSessionStore } from "@/stores/session-store";
 import { hostSupportsFeature } from "@/runtime/host-features";
-
-const STORAGE_KEY = "@paseo:plugin-timeline-expected";
+import {
+  pluginTimelineExpectationStorage,
+  type PluginTimelineExpectationStorage,
+} from "./timeline-paint-storage";
 
 /** A download still in flight may finish after this and replace the fallback rows. */
 export const PLUGIN_TIMELINE_CATALOG_TIMEOUT_MS = 60_000;
@@ -32,6 +33,7 @@ export function pluginTimelinePaint(input: {
 }
 
 let hydrated = false;
+let storageReadCompleted = false;
 let generation = 0;
 let expectations = new Map<string, Expectation>();
 let catalogs = new Map<string, CatalogPhase>();
@@ -79,7 +81,7 @@ export function usePluginTimelinePaint(serverId: string): PluginTimelinePaint {
   serverIdRef.current = serverId;
 
   useEffect(() => {
-    beginPluginTimelineExpectationHydration();
+    beginPluginTimelineExpectationHydration(pluginTimelineExpectationStorage);
   }, []);
 
   return useSyncExternalStore(
@@ -89,7 +91,9 @@ export function usePluginTimelinePaint(serverId: string): PluginTimelinePaint {
   );
 }
 
-export function beginPluginTimelineExpectationHydration(): void {
+export function beginPluginTimelineExpectationHydration(
+  storage: PluginTimelineExpectationStorage,
+): void {
   if (hydration) return;
   const current = generation;
   const timeout = setTimeout(() => {
@@ -97,11 +101,13 @@ export function beginPluginTimelineExpectationHydration(): void {
     hydrated = true;
     publish();
   }, EXPECTATION_HYDRATION_TIMEOUT_MS);
-  hydration = AsyncStorage.getItem(STORAGE_KEY)
+  hydration = storage
+    .read()
     .then((raw) => {
       if (current !== generation) return undefined;
       mergeStoredExpectations(raw);
       hydrated = true;
+      storageReadCompleted = true;
       publish();
       for (const [serverId, expected] of expectations) {
         if (expected === true) armPluginCatalogFallback(serverId, false);
@@ -111,6 +117,7 @@ export function beginPluginTimelineExpectationHydration(): void {
     .catch(() => {
       if (current !== generation) return undefined;
       hydrated = true;
+      storageReadCompleted = true;
       publish();
       return undefined;
     })
@@ -135,18 +142,22 @@ function mergeStoredExpectations(raw: string | null): void {
   expectations = next;
 }
 
-export function rememberPluginTimelineExpectation(serverId: string, expected: boolean): void {
-  beginPluginTimelineExpectationHydration();
+export function rememberPluginTimelineExpectation(
+  serverId: string,
+  expected: boolean,
+  storage: PluginTimelineExpectationStorage,
+): void {
+  beginPluginTimelineExpectationHydration(storage);
   if (expectations.get(serverId) === expected) return;
   expectations = new Map(expectations);
   expectations.set(serverId, expected);
   publish();
   const current = generation;
-  const waitForHydration = hydrated ? persistQueue : persistQueue.then(() => hydration);
+  const waitForHydration = storageReadCompleted ? persistQueue : persistQueue.then(() => hydration);
   persistQueue = waitForHydration
     .then(() => {
       if (current !== generation) return undefined;
-      return AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(expectations)));
+      return storage.write(JSON.stringify(Object.fromEntries(expectations)));
     })
     .catch(() => undefined);
 }
@@ -208,6 +219,7 @@ export function resetPluginTimelinePaintState(): void {
   for (const timeout of timeouts.values()) clearTimeout(timeout);
   timeouts.clear();
   hydrated = false;
+  storageReadCompleted = false;
   expectations = new Map();
   catalogs = new Map();
   hydration = null;

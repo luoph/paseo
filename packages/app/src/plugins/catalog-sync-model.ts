@@ -9,6 +9,11 @@ import { pluginSettingsKey, pluginSettingsPrefix } from "./settings/query";
 type PluginCatalog = Awaited<ReturnType<DaemonClient["getPluginCatalog"]>>;
 type CatalogPlugin = PluginCatalog[number];
 
+export interface CachedPluginCatalogStore {
+  read(serverId: string): Promise<PluginCatalog | null>;
+  write(serverId: string, catalog: PluginCatalog): Promise<void>;
+}
+
 interface CatalogSyncInput {
   serverId: string;
   client: DaemonClient;
@@ -29,9 +34,10 @@ interface CatalogSyncInput {
   > &
     Partial<Pick<PluginExecutionApprovals, "getDecidedPluginIds" | "pruneHostPlugins">>;
   onCatalogChanged?: () => void;
+  cachedCatalog?: CachedPluginCatalogStore;
   // Runs once before the first catalog request. Timeline paint restores a cached
   // catalog here so the chat does not wait on the network.
-  prepare?: () => Promise<void>;
+  prepare?: () => Promise<void> | void;
   onCatalogInstalled?: (catalog: PluginCatalog) => void;
   onCatalogFailed?: () => void;
 }
@@ -47,6 +53,7 @@ export function syncPluginCatalog({
   registry,
   approvals,
   onCatalogChanged,
+  cachedCatalog,
   prepare,
   onCatalogInstalled,
   onCatalogFailed,
@@ -123,6 +130,18 @@ export function syncPluginCatalog({
       try {
         if (!prepared) {
           prepared = true;
+          const hasInstallation = registry
+            .getSnapshot()
+            .some((plugin) => plugin.serverId === serverId);
+          if (!hasInstallation && cachedCatalog) {
+            const cached = await cachedCatalog.read(serverId);
+            if (cancelled) return undefined;
+            // installCatalog rechecks compatibility, so an app upgrade does not skip a bundle
+            // that the new host can no longer evaluate. An identical network catalog then
+            // preserves this installation instead of evaluating it again.
+            if (cached) registry.installCatalog(serverId, cached, installationOptions);
+          }
+          if (cancelled) return undefined;
           await prepare?.();
         }
         if (cancelled) return undefined;
@@ -155,6 +174,7 @@ export function syncPluginCatalog({
           latestCatalog = catalog;
           applyCatalog(replacePluginId);
           registry.setCatalogStatus(serverId, "ready");
+          void cachedCatalog?.write(serverId, catalog);
           onCatalogInstalled?.(catalog);
         } catch (error) {
           if (!cancelled) {
