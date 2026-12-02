@@ -37,6 +37,15 @@ export type MarkdownSoftBreaks = "break" | "join";
 const ThemedMarkdown = withUnistyles(EnrichedMarkdownText);
 const MD4C_FLAGS = { latexMath: false, hardSoftBreaks: true, admonitions: true };
 const JOINED_SOFT_BREAKS_MD4C_FLAGS = { ...MD4C_FLAGS, hardSoftBreaks: false };
+const MATH_MD4C_FLAGS = { ...MD4C_FLAGS, latexMath: true };
+const JOINED_SOFT_BREAKS_MATH_MD4C_FLAGS = { ...JOINED_SOFT_BREAKS_MD4C_FLAGS, latexMath: true };
+
+function resolveMd4cFlags(softBreaks: MarkdownSoftBreaks, math: boolean) {
+  if (softBreaks === "join") {
+    return math ? JOINED_SOFT_BREAKS_MATH_MD4C_FLAGS : JOINED_SOFT_BREAKS_MD4C_FLAGS;
+  }
+  return math ? MATH_MD4C_FLAGS : MD4C_FLAGS;
+}
 
 // Reading the breakpoint here makes Unistyles restyle the text when the layout crosses it.
 const markdownStyle =
@@ -64,6 +73,8 @@ export interface MarkdownRendererProps extends MarkdownImageContext {
   selectable?: boolean;
   streaming?: boolean;
   agentCommands?: boolean;
+  /** Enable math parsing for content whose source explicitly uses math delimiters. */
+  math?: boolean;
   /**
    * Which link and image destinations are allowed.
    * - `"host"` (default): host/workspace file links, host images, and web URLs.
@@ -180,6 +191,7 @@ const MarkdownPart = memo(function MarkdownPart({
   destinations = "host",
   forgeShorthand = true,
   softBreaks = "break",
+  math = false,
   commandHints = null,
   imageOccurrence,
   ...imageContext
@@ -266,7 +278,7 @@ const MarkdownPart = memo(function MarkdownPart({
                 uniProps={pickMarkdownStyle(compact, muted)}
                 flavor="github"
                 selectable={selectable}
-                md4cFlags={softBreaks === "join" ? JOINED_SOFT_BREAKS_MD4C_FLAGS : MD4C_FLAGS}
+                md4cFlags={resolveMd4cFlags(softBreaks, math)}
                 linkRecognition={linkRecognition}
                 enableTaskListItemToggle={false}
                 enableLinkPreview={false}
