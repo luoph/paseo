@@ -473,6 +473,10 @@ export const zhCN: TranslationResources = {
       reasonTailWindow: "超出窗口的早期历史",
       reasonCharBudget: "字符预算限制",
     },
+    modelChange: {
+      switched: "已切换到 {{model}}",
+      defaultModel: "已切换到默认模型",
+    },
     compaction: {
       loading: "正在压缩...",
       auto: "上下文已自动压缩",

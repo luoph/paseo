@@ -478,6 +478,10 @@ export const fr: TranslationResources = {
       reasonTailWindow: "historique antérieur hors fenêtre",
       reasonCharBudget: "limite de caractères",
     },
+    modelChange: {
+      switched: "Modèle remplacé par {{model}}",
+      defaultModel: "Modèle par défaut sélectionné",
+    },
     compaction: {
       loading: "Compaction…",
       auto: "Contexte compacté automatiquement",

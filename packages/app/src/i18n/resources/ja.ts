@@ -478,6 +478,10 @@ export const ja: TranslationResources = {
       reasonTailWindow: "ウィンドウ外の古い履歴",
       reasonCharBudget: "文字数上限",
     },
+    modelChange: {
+      switched: "{{model}} に切り替えました",
+      defaultModel: "デフォルトモデルに切り替えました",
+    },
     compaction: {
       loading: "コンテキストを圧縮中...",
       auto: "コンテキストが自動的に圧縮されました",

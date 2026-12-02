@@ -477,6 +477,10 @@ export const ru: TranslationResources = {
       reasonTailWindow: "более ранняя история вне окна",
       reasonCharBudget: "лимит символов",
     },
+    modelChange: {
+      switched: "Модель изменена на {{model}}",
+      defaultModel: "Выбрана модель по умолчанию",
+    },
     compaction: {
       loading: "Сжатие контекста...",
       auto: "Контекст сжат автоматически",

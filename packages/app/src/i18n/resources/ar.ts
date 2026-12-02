@@ -473,6 +473,10 @@ export const ar: TranslationResources = {
       reasonTailWindow: "سجل أقدم خارج النطاق",
       reasonCharBudget: "حد الأحرف",
     },
+    modelChange: {
+      switched: "تم التبديل إلى {{model}}",
+      defaultModel: "تم التبديل إلى النموذج الافتراضي",
+    },
     compaction: {
       loading: "الضغط...",
       auto: "يتم ضغط السياق تلقائيًا",

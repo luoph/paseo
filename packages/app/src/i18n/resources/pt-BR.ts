@@ -477,6 +477,10 @@ export const ptBR: TranslationResources = {
       reasonTailWindow: "histórico anterior além da janela",
       reasonCharBudget: "limite de caracteres",
     },
+    modelChange: {
+      switched: "Alterado para {{model}}",
+      defaultModel: "Alterado para o modelo padrão",
+    },
     compaction: {
       loading: "Compactando...",
       auto: "Contexto compactado automaticamente",

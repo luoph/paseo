@@ -478,6 +478,10 @@ export const es: TranslationResources = {
       reasonTailWindow: "historial anterior fuera de la ventana",
       reasonCharBudget: "límite de caracteres",
     },
+    modelChange: {
+      switched: "Se cambió a {{model}}",
+      defaultModel: "Se cambió al modelo predeterminado",
+    },
     compaction: {
       loading: "Compactando...",
       auto: "Contexto compactado automáticamente",
