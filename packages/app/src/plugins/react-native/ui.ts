@@ -32,5 +32,6 @@ export { useToast } from "./toast";
 export { StreamedText } from "./streamed-text";
 
 export { PluginRewindMenu as RewindMenu } from "./rewind-menu";
+export { ForkMenu } from "./fork-menu";
 
 export { Markdown } from "./markdown";

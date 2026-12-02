@@ -343,6 +343,14 @@ export interface MermaidDiagramOptions {
   frame?: MermaidFrame;
 }
 
+/** Host-owned fork menu for the completed assistant row being rendered. */
+export interface ForkMenuProps {
+  testID?: string;
+}
+
+/** Renders nothing outside an eligible timeline renderer, including read-only views. */
+export declare const ForkMenu: ComponentType<ForkMenuProps>;
+
 export interface MarkdownProps {
   children: string;
   /** Parse dollar-delimited LaTeX expressions. */

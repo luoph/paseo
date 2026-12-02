@@ -1014,6 +1014,8 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
                 item={item}
                 serverId={resolvedServerId}
                 openFile={handlePluginOpenFile}
+                supportsTimelineCursor={supportsAgentForkContextCursor}
+                onForkAssistantTurn={readOnly ? undefined : handleForkAssistantTurn}
               />
             );
 
@@ -1029,6 +1031,9 @@ const AgentStreamViewComponent = forwardRef<AgentStreamViewHandle, AgentStreamVi
         handlePluginOpenFile,
         setTurnExpanded,
         resolvedServerId,
+        supportsAgentForkContextCursor,
+        readOnly,
+        handleForkAssistantTurn,
       ],
     );
 
