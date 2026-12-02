@@ -9,6 +9,7 @@ import type {
 } from "react";
 import type {
   StyleProp,
+  ImageStyle,
   ViewStyle,
   ScrollView as NativeScrollView,
   ScrollViewProps,
@@ -62,6 +63,13 @@ export type IconProps = Partial<PluginIconProps> &
 export declare const Icon: ComponentType<IconProps>;
 /** Renders Paseo's icon for a built-in, catalog, or plugin-provided agent provider. */
 export declare const ProviderIcon: ComponentType<PluginProviderIconProps>;
+/** Draws the project's image using the same native and web renderer as Paseo. */
+export interface ProjectIconImageProps {
+  dataUri: string;
+  fallback: ReactElement;
+  style: StyleProp<ImageStyle>;
+}
+export declare const ProjectIconImage: ComponentType<ProjectIconImageProps>;
 export declare const Modal: ModalComponent;
 
 export interface ScreenHeaderActionsProps {
