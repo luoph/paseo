@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { RewindMenu, type RewindMode } from "@/components/rewind/rewind-menu";
+import { RewindMenu, type RewindMode } from "@/components/rewind";
 import { useRewindAgentMutation } from "@/components/rewind/use-rewind-agent-mutation";
 import { useSessionStore } from "@/stores/session-store";
 import { selectPluginRewindCapabilities } from "./rewind-target";
@@ -18,7 +18,14 @@ export function PluginRewindMenu({ hostId, agentId, messageId, text }: PluginRew
   const capabilities = useSessionStore((state) =>
     selectPluginRewindCapabilities(state.sessions, hostId, agentId),
   );
-  const mutation = useRewindAgentMutation({ serverId: hostId, agentId, client, messageId });
+  const mutation = useRewindAgentMutation({
+    serverId: hostId,
+    agentId,
+    client,
+    messageId,
+    images: [],
+    attachments: [],
+  });
   const { rewindAgent } = mutation;
   const handleRewind = useCallback(
     (input: { mode: RewindMode; rewoundText: string }) => rewindAgent(input),

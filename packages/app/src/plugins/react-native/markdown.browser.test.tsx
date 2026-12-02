@@ -163,6 +163,8 @@ function createInstalledPlugin(serverId: string): InstalledPlugin {
     attachmentSources: [],
     themes: [],
     timelineTransformers: [],
+    updateIndicators: [],
+    timelineFooters: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
   };

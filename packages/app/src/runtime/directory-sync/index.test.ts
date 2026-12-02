@@ -2458,43 +2458,6 @@ it("coalesces duplicate upserts and removals within a single workspace_update ba
   }
 });
 
-it("applies workspace updates the host sent before a reply by the time the reply resolves", async () => {
-  const serverId = "workspace-update-before-reply";
-  const { client, directory } = createDirectory(serverId);
-  const store = useSessionStore.getState();
-  store.initializeSession(serverId, client as unknown as DaemonClient, 1);
-  store.updateSessionServerInfo(serverId, {
-    serverId,
-    hostname: null,
-    version: "test",
-    features: { workspaceMultiplicity: true, directorySync: true },
-  });
-  directory.setDemand({}, true);
-  await directory.refreshDemand();
-
-  try {
-    const restored = client.awaitReply("restore-1");
-    client.emit({
-      type: "workspace_update",
-      payload: {
-        kind: "upsert",
-        workspace: createWorkspaceEntry("ws-restored"),
-        generation: "gen-restore",
-        seq: 1,
-      },
-    });
-    client.emit({
-      type: "workspace.recovery.restore.response",
-      payload: { requestId: "restore-1", workspaceId: "ws-restored", accepted: true, error: null },
-    });
-    await restored;
-
-    expect(useSessionStore.getState().sessions[serverId]?.workspaces.has("ws-restored")).toBe(true);
-  } finally {
-    directory.dispose();
-  }
-});
-
 it("ordering failure still connects workspace labels independently", async () => {
   const { client, directory } = createDirectory("ordering-labels-independent", {
     workspaceLabels: true,

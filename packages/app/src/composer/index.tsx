@@ -2804,7 +2804,8 @@ function ComposerContentImpl({
         onAttachButtonRef={handleAttachButtonRef}
         onAddImages={addImages}
         onPasteFiles={handlePasteFiles}
-        onPasteImages={handleNativePasteImages}
+        onPasteImages={handleNativePasteFiles}
+        onPasteText={handlePasteText}
         client={client}
         isReadyForDictation={isDictationReady}
         placeholder={messagePlaceholder}

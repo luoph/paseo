@@ -1042,9 +1042,6 @@ function serializeTimeline(timeline: CachedTimeline): StoredTimeline | null {
         epoch: range.epoch,
         startSeq: certified.startSeq,
         endSeq: range.endSeq,
-        ...(range.activeSegmentStartSeq !== undefined
-          ? { activeSegmentStartSeq: range.activeSegmentStartSeq }
-          : {}),
       },
       hasOlder: certified.hasOlder,
       ...(timeline.unsettledTurn

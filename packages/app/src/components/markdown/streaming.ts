@@ -102,3 +102,20 @@ export function createStreamingMarkdownSplitter(
     };
   };
 }
+
+/**
+ * Finds the streaming boundary for a growing message. Reparsing the whole message on every
+ * completed line made a long reply cost more per line the longer it got; this parses only the
+ * source after the head it already settled.
+ */
+export function createStreamingMarkdownSplitter(
+  parse: StreamingMarkdownParser = parseStreamingMarkdown,
+) {
+  let settledHead = "";
+  return (completeLines: string): number => {
+    const settled = completeLines.startsWith(settledHead) ? settledHead.length : 0;
+    const boundary = splitStreamingMarkdown(completeLines, true, settled, parse).head.length;
+    settledHead = completeLines.slice(0, boundary);
+    return boundary;
+  };
+}

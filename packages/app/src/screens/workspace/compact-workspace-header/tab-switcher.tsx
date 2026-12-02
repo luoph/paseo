@@ -1,3 +1,4 @@
+import { DraggableGestureHostPresentedContext } from "@/components/draggable-gesture-host";
 import { workspaceTabSwitcherPopoverLayout } from "../workspace-tab-layout";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Keyboard, Pressable, Text, View } from "react-native";
@@ -106,7 +107,7 @@ interface MobileWorkspaceTabSwitcherProps {
   normalizedServerId: string;
   normalizedWorkspaceId: string;
   onSelectSwitcherTab: (key: string) => void;
-  onReorderTabs: (tabs: WorkspaceTabDescriptor[]) => void;
+  onReorderTabs: (tabs: WorkspaceTabDescriptor[], movedTabId: string) => void;
   createTerminalDisabled: boolean;
   onCreateDraftTab: (input?: { paneId?: string }) => void;
   onCreateTerminal: (input?: { paneId?: string }) => void;
@@ -285,7 +286,7 @@ interface MobileWorkspaceTabListProps {
   titleNumberOfLines: number;
   detailsByKey: ReadonlyMap<string, string>;
   onSelectTab: (key: string) => void;
-  onReorderTabs: (tabs: WorkspaceTabDescriptor[]) => void;
+  onReorderTabs: (tabs: WorkspaceTabDescriptor[], movedTabId: string) => void;
   onCopyResumeCommand: (agentId: string) => Promise<void> | void;
   onCopyAgentId: (agentId: string) => Promise<void> | void;
   onCopyTerminalId: (terminalId: string) => Promise<void> | void;
@@ -381,16 +382,17 @@ const MobileWorkspaceTabList = memo(function MobileWorkspaceTabList({
   );
 
   return (
-    <DraggableList
-      testID="workspace-tab-switcher-list"
-      data={tabs}
-      keyExtractor={tabKeyExtractor}
-      renderItem={renderItem}
-      onDragEnd={onReorderTabs}
-      extraData={detailsByKey}
-      gestureHostPresented={isOpen}
-      contentContainerStyle={styles.tabListContent}
-    />
+    <DraggableGestureHostPresentedContext value={isOpen}>
+      <DraggableList
+        testID="workspace-tab-switcher-list"
+        data={tabs}
+        keyExtractor={tabKeyExtractor}
+        renderItem={renderItem}
+        onDragEnd={onReorderTabs}
+        extraData={detailsByKey}
+        contentContainerStyle={styles.tabListContent}
+      />
+    </DraggableGestureHostPresentedContext>
   );
 });
 

@@ -92,7 +92,10 @@ function createInstallation(): InstalledPlugin {
     attachmentSources: [],
     themes: [],
     timelineTransformers: [],
+    updateIndicators: [],
+    timelineFooters: [],
     timelineRenderers: [],
+    notificationOpenHandlers: [],
   };
 }
 
