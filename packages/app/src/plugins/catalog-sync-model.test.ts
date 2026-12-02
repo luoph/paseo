@@ -953,4 +953,27 @@ it("activates queued and declined plugins immediately when bypass turns on, and 
   expect(h.disposals()).toBe(2);
   expect(h.approvals.getQueueState().current?.pluginId).toBe("pending");
   expect(h.approvals.getQueueState().pendingCount).toBe(1);
+
+it("coalesces the eager catalog fetch with a synchronous subscription snapshot and reports lifecycle callbacks", async () => {
+  const h = harness();
+  const events: string[] = [];
+  h.sync({
+    prepare: async () => {
+      events.push("prepare");
+    },
+    onCatalogInstalled: (installed) => {
+      events.push(`installed:${installed.length}`);
+    },
+    onCatalogFailed: () => {
+      events.push("failed");
+    },
+  });
+
+  await expect.poll(() => h.registry.getCatalogStatus("host")).toBe("ready");
+  expect(h.client.fetches).toBe(1);
+  expect(events).toEqual(["prepare", "installed:1"]);
+
+  h.client.snapshot();
+  await expect.poll(() => h.client.fetches).toBe(2);
+  expect(events).toEqual(["prepare", "installed:1", "installed:1"]);
 });
