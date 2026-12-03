@@ -354,7 +354,7 @@ function longTimelineItems(count: number, options: { prompts: boolean }): Stream
   for (let index = 0; index < count; index += 1) {
     const seq = index * 2 + 2;
     const timestamp = new Date(Date.UTC(2026, 6, 18, 8, 0, index));
-    const timelineCursor = { epoch: "epoch-1", seq };
+    const timelineCursor = { epoch: "epoch-1", seq, anchorSeq: seq };
     items.push(
       options.prompts && index % 10 === 4
         ? {
@@ -835,7 +835,7 @@ describe("ReplicaCache", () => {
       ...timelineItem(`Message ${index}`),
       id: `message-${index}`,
       turnId: index < 20 ? "discarded-turn" : "retained-turn",
-      timelineCursor: { epoch: "epoch-1", seq: index + 1 },
+      timelineCursor: { epoch: "epoch-1", seq: index + 1, anchorSeq: index + 1 },
     }));
     Object.defineProperty(items[0], "text", {
       configurable: true,
@@ -1072,7 +1072,7 @@ describe("ReplicaCache", () => {
       for (const item of items.slice(0, 14)) item.turnId = "older-run";
       for (const item of items.slice(14, 64)) item.turnId = "long-run";
       for (const item of items.slice(64)) item.turnId = "latest-run";
-      items[10] = { ...items[10]!, timelineCursor: { epoch: "epoch-1", seq: 95 } };
+      items[10] = { ...items[10]!, timelineCursor: { epoch: "epoch-1", seq: 95, anchorSeq: 22 } };
 
       const restored = await persistAndRestoreLongTimeline(items);
 
@@ -1084,7 +1084,7 @@ describe("ReplicaCache", () => {
     it("moves the trim boundary past a trimmed item that updated inside the kept window", async () => {
       const items = longTimelineItems(80, { prompts: true });
       // A tool-like row anchored early whose latest update landed after the user rows at 70 and 90.
-      items[10] = { ...items[10]!, timelineCursor: { epoch: "epoch-1", seq: 95 } };
+      items[10] = { ...items[10]!, timelineCursor: { epoch: "epoch-1", seq: 95, anchorSeq: 22 } };
 
       const restored = await persistAndRestoreLongTimeline(items);
 
@@ -1114,7 +1114,7 @@ describe("ReplicaCache", () => {
         messageId: "client-1",
         text: "See screenshot",
         timestamp: new Date("2026-07-18T08:01:00.000Z"),
-        timelineCursor: { epoch: "epoch-1", seq: 11 },
+        timelineCursor: { epoch: "epoch-1", seq: 11, anchorSeq: 11 },
         images: [
           {
             id: "image-1",
@@ -1890,7 +1890,7 @@ it("cross-client inline images survive a durable timeline cache round trip", asy
     messageId: "image-message",
     text: "",
     timestamp: new Date("2026-10-12T00:00:00.000Z"),
-    timelineCursor: { epoch: "image-epoch", seq: 1 },
+    timelineCursor: { epoch: "image-epoch", seq: 1, anchorSeq: 1 },
     inlineImages: [{ data: "AA==", mimeType: "image/png" }],
   };
   const value = {
@@ -1915,7 +1915,7 @@ it("timeline image references survive a durable cache round trip", async () => {
         id: "image",
         text: "",
         timestamp: new Date("2026-10-12T00:00:00.000Z"),
-        timelineCursor: { epoch: "image-epoch", seq: 1 },
+        timelineCursor: { epoch: "image-epoch", seq: 1, anchorSeq: 1 },
         imageRefs: [{ id: "a".repeat(64), mimeType: "image/png", size: 307_200 }],
       },
     ],

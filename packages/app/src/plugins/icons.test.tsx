@@ -54,6 +54,7 @@ function makePlugin(serverId: string): InstalledPlugin {
     queryClient: new QueryClient(),
     cleanup: () => undefined,
     settingsScreens: [],
+    updateIndicators: [],
     surfaces: [],
     sidebarViews: [],
     sidebarItems: { header: [], footer: [] },
@@ -70,6 +71,7 @@ function makePlugin(serverId: string): InstalledPlugin {
     timelineTransformers: [],
     timelineRenderers: [],
     notificationOpenHandlers: [],
+    timelineFooters: [],
   };
 }
 

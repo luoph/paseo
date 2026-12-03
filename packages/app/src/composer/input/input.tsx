@@ -61,10 +61,7 @@ import { useSessionStore } from "@/stores/session-store";
 import { useVoiceOptional } from "@/contexts/voice-context";
 import { useToast } from "@/contexts/toast-context";
 import { resolveVoiceUnavailableMessage } from "@/utils/server-info-capabilities";
-import {
-  collectImageFilesFromClipboardData,
-  filesToImageAttachments,
-} from "@/utils/image-attachments-from-files";
+import { filesToImageAttachments } from "@/utils/image-attachments-from-files";
 import { isRasterImageFile } from "@/attachments/file-types";
 import type { ComposerAttachment } from "@/attachments/types";
 import type { ImageAttachment, MessagePayload, TextReplacement } from "@/composer/types";
@@ -1944,6 +1941,7 @@ export const MessageInput = forwardRef<MessageInputRef, MessageInputProps>(
 
     useClipboardPasteEffect({
       textarea: webTextArea,
+      isConnected,
       disabled,
       isDictating,
       isRealtimeVoiceForCurrentAgent,

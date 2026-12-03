@@ -33,7 +33,7 @@ function prompt(seq: number): StreamItem {
     kind: "user_message",
     text: `prompt ${seq}`,
     timestamp: new Date(seq),
-    timelineCursor: { epoch: "epoch-1", seq },
+    timelineCursor: { epoch: "epoch-1", seq, anchorSeq: seq },
   };
 }
 

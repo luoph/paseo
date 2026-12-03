@@ -107,7 +107,7 @@ function userMessage(id: string, seq: number | null, text = id): StreamItem {
     id,
     text,
     timestamp: new Date(Math.max(seq ?? 0, 0)),
-    ...(seq === null ? {} : { timelineCursor: { epoch: "epoch-1", seq } }),
+    ...(seq === null ? {} : { timelineCursor: { epoch: "epoch-1", seq, anchorSeq: seq } }),
   };
 }
 
@@ -117,7 +117,7 @@ function assistantRow(id: string, seq: number | null): StreamItem {
     id,
     text: id,
     timestamp: new Date(0),
-    ...(seq === null ? {} : { timelineCursor: { epoch: "epoch-1", seq } }),
+    ...(seq === null ? {} : { timelineCursor: { epoch: "epoch-1", seq, anchorSeq: seq } }),
   };
 }
 

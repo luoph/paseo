@@ -120,6 +120,40 @@ export function syncPluginCatalog({
       applying = false;
     }
   }
+  async function restoreCachedCatalog() {
+    if (prepared) return;
+    prepared = true;
+    const hasInstallation = registry.getSnapshot().some((plugin) => plugin.serverId === serverId);
+    if (!hasInstallation && cachedCatalog) {
+      const cached = await cachedCatalog.read(serverId);
+      if (cancelled) return;
+      // installCatalog rechecks compatibility, so an app upgrade does not skip a bundle
+      // that the new host can no longer evaluate. An identical network catalog then
+      // preserves this installation instead of evaluating it again.
+      if (cached) registry.installCatalog(serverId, cached, installationOptions);
+    }
+    if (cancelled) return;
+    await prepare?.();
+  }
+  async function pruneRemovedApprovals(catalog: PluginCatalog) {
+    if (
+      !approvals?.getDecidedPluginIds ||
+      !approvals.pruneHostPlugins ||
+      !pluginManagementSupported
+    )
+      return;
+    const catalogIds = new Set(catalog.map((entry) => entry.id));
+    const missingDecided = approvals
+      .getDecidedPluginIds(serverId)
+      .some((id) => !catalogIds.has(id));
+    if (!missingDecided) return;
+    const installed = await client.listPlugins().catch(() => null);
+    if (cancelled || installed === null) return;
+    approvals.pruneHostPlugins(
+      serverId,
+      installed.map((item) => item.id),
+    );
+  }
   function refresh(replacePluginId?: string) {
     // The subscription snapshot and the eager first fetch are the same catalog read.
     // Coalesce them so a sync snapshot does not download the bundle twice.
@@ -128,22 +162,7 @@ export function syncPluginCatalog({
     if (fullRefresh) fullRefreshPending = true;
     refreshQueue = refreshQueue.then(async () => {
       try {
-        if (!prepared) {
-          prepared = true;
-          const hasInstallation = registry
-            .getSnapshot()
-            .some((plugin) => plugin.serverId === serverId);
-          if (!hasInstallation && cachedCatalog) {
-            const cached = await cachedCatalog.read(serverId);
-            if (cancelled) return undefined;
-            // installCatalog rechecks compatibility, so an app upgrade does not skip a bundle
-            // that the new host can no longer evaluate. An identical network catalog then
-            // preserves this installation instead of evaluating it again.
-            if (cached) registry.installCatalog(serverId, cached, installationOptions);
-          }
-          if (cancelled) return undefined;
-          await prepare?.();
-        }
+        await restoreCachedCatalog();
         if (cancelled) return undefined;
         registry.setCatalogStatus(serverId, "loading");
         await prepareProviderIcons();
@@ -151,26 +170,8 @@ export function syncPluginCatalog({
         try {
           const [catalog] = await Promise.all([client.getPluginCatalog(), approvals?.load()]);
           if (cancelled) return undefined;
-          if (
-            approvals?.getDecidedPluginIds &&
-            approvals.pruneHostPlugins &&
-            pluginManagementSupported
-          ) {
-            const catalogIds = new Set(catalog.map((entry) => entry.id));
-            const missingDecided = approvals
-              .getDecidedPluginIds(serverId)
-              .some((id) => !catalogIds.has(id));
-            if (missingDecided) {
-              const installed = await client.listPlugins().catch(() => null);
-              if (cancelled) return undefined;
-              if (installed !== null) {
-                approvals.pruneHostPlugins(
-                  serverId,
-                  installed.map((item) => item.id),
-                );
-              }
-            }
-          }
+          await pruneRemovedApprovals(catalog);
+          if (cancelled) return undefined;
           latestCatalog = catalog;
           applyCatalog(replacePluginId);
           registry.setCatalogStatus(serverId, "ready");

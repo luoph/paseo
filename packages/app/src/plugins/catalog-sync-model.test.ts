@@ -953,6 +953,7 @@ it("activates queued and declined plugins immediately when bypass turns on, and 
   expect(h.disposals()).toBe(2);
   expect(h.approvals.getQueueState().current?.pluginId).toBe("pending");
   expect(h.approvals.getQueueState().pendingCount).toBe(1);
+});
 
 it("coalesces the eager catalog fetch with a synchronous subscription snapshot and reports lifecycle callbacks", async () => {
   const h = harness();

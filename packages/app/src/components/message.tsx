@@ -15,12 +15,8 @@ import {
   AttachmentUriThumbnail,
 } from "@/components/attachment-pill";
 import { MarkdownRenderer } from "@/components/markdown/renderer";
-import {
-  isRewindableMessage,
-  RewindMenu,
-  useRewindAgentMutation,
-  type RewindMode,
-} from "@/components/rewind";
+import { useRetainedPanelActive } from "@/components/retained-panel";
+import { RewindMenu, useRewindAgentMutation, type RewindMode } from "@/components/rewind";
 import { TaskListRow } from "@/components/task-list-row";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";

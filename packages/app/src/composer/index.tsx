@@ -75,7 +75,7 @@ import {
   Paperclip,
 } from "lucide-react-native";
 import * as Clipboard from "expo-clipboard";
-import { File } from "expo-file-system";
+import { File as ExpoFile } from "expo-file-system";
 import { FOOTER_HEIGHT } from "@/constants/layout";
 import {
   AgentControls,
@@ -2078,7 +2078,7 @@ function ComposerContentImpl({
       if (textFiles.length > 0) {
         void uploadSelectedFiles(
           textFiles.map((file) => {
-            const source = new File(file.uri);
+            const source = new ExpoFile(file.uri);
             return {
               fileName: file.fileName,
               mimeType: file.type,

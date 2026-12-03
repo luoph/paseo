@@ -2199,7 +2199,6 @@ function ownerWithRequests(storage: TimelineReplicaStorage) {
     serverId: SERVER_ID,
     replica,
     replaceDemandedAgentIds: () => undefined,
-    drainQueuedAgentMessage: () => undefined,
     applyTurnLiveness: () => undefined,
     ports: {
       canCheckFreshness: () => false,

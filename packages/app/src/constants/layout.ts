@@ -21,6 +21,7 @@ export const COMPACT_CONTENT_WIDTH = 500;
 
 // Settings shares the app sidebar width and keeps the detail pane at this minimum.
 export const SETTINGS_DESKTOP_DETAIL_MIN_WIDTH = 400;
+export const SETTINGS_DESKTOP_SIDEBAR_WIDTH = 320;
 
 // Desktop app constants for macOS traffic light buttons
 // These buttons (close/minimize/maximize) overlay the top-left corner
