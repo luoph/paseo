@@ -410,7 +410,11 @@ describe("AgentDirectoryReplica", () => {
     const serverId = "agent-replica-pending-permissions";
     const store = useSessionStore.getState();
     store.initializeSession(serverId, null as unknown as DaemonClient);
-    const replica = new AgentDirectoryReplica(serverId, () => undefined);
+    const replica = new AgentDirectoryReplica(
+      serverId,
+      () => undefined,
+      () => undefined,
+    );
     const pendingPermissions = () =>
       useSessionStore.getState().sessions[serverId]?.pendingPermissions;
     const request = {

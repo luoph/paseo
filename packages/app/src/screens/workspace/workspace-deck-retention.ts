@@ -17,7 +17,7 @@ export interface RetainedWorkspaceSelection {
 export const WORKSPACE_DECK_TABLET_MIN_SIDE = 800;
 
 /** Workspaces a native tablet layout keeps mounted. */
-export const WORKSPACE_DECK_NATIVE_TABLET_RETENTION = 3;
+export const WORKSPACE_DECK_NATIVE_TABLET_RETENTION = 1;
 
 /**
  * How many workspaces stay mounted at once. Switching workspaces unmounts the ones over the limit,

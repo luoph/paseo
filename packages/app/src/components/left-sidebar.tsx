@@ -949,17 +949,7 @@ function DesktopSidebar({
       visibleSidebarWidth,
     ],
   );
-
-  const resizeAnimatedStyle = useAnimatedStyle(() => ({
-    width: divisionLayout?.sidebarWidth ?? resizeWidth.value,
-  }));
-  // The panel host gets no width of its own: the dock sizes to this view and the overlay fills the
-  // window. A Reanimated width on the host reached Android after React had switched presentation,
-  // and a lost update left the workspace at the dock width after the dock collapsed.
-  const desktopSidebarStyle = useMemo(
-    () => [staticStyles.desktopSidebar, resizeAnimatedStyle],
-    [resizeAnimatedStyle],
-  );
+  const divisionSidebarWidth = divisionLayout?.sidebarWidth;
   // The content keeps the committed width until React acknowledges a new one. A held native drag
   // lands the outer width on the UI thread first; without this the rows (the list is not
   // virtualized) would lay out at that width and again at React's. Browsers reflow the rows cheaply
@@ -992,7 +982,12 @@ function DesktopSidebar({
       dockVisible={active}
       closeGesture={closeGesture}
     >
-      <Animated.View style={desktopSidebarStyle}>
+      <DesktopSidebarFrame
+        usesHeldResize={heldPreview !== null}
+        fixedWidth={divisionSidebarWidth ?? visibleSidebarWidth}
+        divisionSidebarWidth={divisionSidebarWidth}
+        resizeWidth={resizeWidth}
+      >
         <View
           pointerEvents="none"
           style={styles.desktopSidebarBackdrop(divisionLayout !== null || platformIsNative)}
@@ -1005,19 +1000,11 @@ function DesktopSidebar({
           />
         ) : null}
         <View style={desktopSidebarBorderStyle}>
-          <View style={styles.sidebarDragArea}>
-            {showsChromeRow ? (
-              <View style={styles.desktopChromeRow}>
-                <TitlebarDragRegion />
-                <SidebarDevBuildBadge color={theme.colors.accentForeground} />
-              </View>
-            ) : null}
-            {showsDragStrip ? (
-              <View style={styles.desktopDragStrip} testID="sidebar-nav-drag-strip">
-                <TitlebarDragRegion />
-              </View>
-            ) : null}
-          </View>
+          <DesktopSidebarHeaderChrome
+            showsChromeRow={showsChromeRow}
+            showsDragStrip={showsDragStrip}
+            devBadgeColor={theme.colors.accentForeground}
+          />
           {/* The drag overlay stays above this viewport: Electron does not clip
               app-region rects to scroll viewports, so a scrolled-out row would
               still claim its no-drag rect. */}
@@ -1083,8 +1070,85 @@ function DesktopSidebar({
             prominent
           />
         ) : null}
-      </Animated.View>
+      </DesktopSidebarFrame>
     </MobilePanelOverlay>
+  );
+}
+
+// On native held-resize, width commits through React state on drop, so keeping the sidebar root a
+// plain View (without calling useAnimatedStyle at all) avoids ReanimatedCommitHook cloning and
+// invalidating the whole sidebar on every unrelated React commit.
+function DesktopSidebarFrame({
+  usesHeldResize,
+  fixedWidth,
+  divisionSidebarWidth,
+  resizeWidth,
+  children,
+}: {
+  usesHeldResize: boolean;
+  fixedWidth: number;
+  divisionSidebarWidth: number | undefined;
+  resizeWidth: SharedValue<number>;
+  children: ReactNode;
+}) {
+  if (usesHeldResize) {
+    return <View style={[staticStyles.desktopSidebar, { width: fixedWidth }]}>{children}</View>;
+  }
+  return (
+    <AnimatedDesktopSidebarFrame
+      divisionSidebarWidth={divisionSidebarWidth}
+      resizeWidth={resizeWidth}
+    >
+      {children}
+    </AnimatedDesktopSidebarFrame>
+  );
+}
+
+function AnimatedDesktopSidebarFrame({
+  divisionSidebarWidth,
+  resizeWidth,
+  children,
+}: {
+  divisionSidebarWidth: number | undefined;
+  resizeWidth: SharedValue<number>;
+  children: ReactNode;
+}) {
+  const resizeAnimatedStyle = useAnimatedStyle(() => ({
+    width: divisionSidebarWidth ?? resizeWidth.value,
+  }));
+  // The panel host gets no width of its own: the dock sizes to this view and the overlay fills the
+  // window. A Reanimated width on the host reached Android after React had switched presentation,
+  // and a lost update left the workspace at the dock width after the dock collapsed.
+  const desktopSidebarAnimatedStyle = useMemo(
+    () => [staticStyles.desktopSidebar, resizeAnimatedStyle],
+    [resizeAnimatedStyle],
+  );
+  return <Animated.View style={desktopSidebarAnimatedStyle}>{children}</Animated.View>;
+}
+
+function DesktopSidebarHeaderChrome({
+  showsChromeRow,
+  showsDragStrip,
+  devBadgeColor,
+}: {
+  showsChromeRow: boolean;
+  showsDragStrip: boolean;
+  devBadgeColor: string;
+}) {
+  return (
+    <View style={styles.sidebarDragArea}>
+      {showsChromeRow ? (
+        <View style={styles.desktopChromeRow}>
+          <TitlebarDragRegion />
+          <SidebarDevBuildBadge color={devBadgeColor} />
+        </View>
+      ) : null}
+      {showsDragStrip ? (
+        <View style={styles.desktopDragStrip} testID="sidebar-nav-drag-strip">
+          <TitlebarDragRegion />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

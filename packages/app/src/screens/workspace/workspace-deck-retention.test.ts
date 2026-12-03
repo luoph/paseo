@@ -60,10 +60,10 @@ describe("reconcileRetainedWorkspaceSelections", () => {
     expect(retainedWorkspaceIds(entries)).toEqual(["B"]);
   });
 
-  it("retains the last few workspaces on a tablet-sized native layout", () => {
+  it("keeps one workspace mounted on native tablet layouts to bound Fabric/Hermes memory", () => {
     expect(
       resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 880 }),
-    ).toBe(3);
+    ).toBe(1);
     expect(
       resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 700 }),
     ).toBe(1);
