@@ -2,8 +2,8 @@ import type { ActiveWorkspaceSelection } from "@/stores/navigation-active-worksp
 
 export const WORKSPACE_DECK_MAX_MOUNTED_WORKSPACES = 10;
 export const WORKSPACE_DECK_INACTIVE_TTL_MS = 10 * 60 * 1000;
-/** Shortest side of the screen (in layout points) above which a native tablet keeps one warm previous workspace. */
-export const WORKSPACE_DECK_TABLET_MIN_SIDE = 800;
+/** Shortest side of the screen (in layout points) above which a native tablet (including iPad mini at 744pt) keeps one warm previous workspace. */
+export const WORKSPACE_DECK_TABLET_MIN_SIDE = 740;
 /** Keep the active workspace plus the immediately previous workspace warm on native tablets. */
 export const WORKSPACE_DECK_NATIVE_TABLET_RETENTION = 2;
 /** Evict inactive native tablet workspaces quickly so memory stays bounded on 8 GB devices. */

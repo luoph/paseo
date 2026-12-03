@@ -10,7 +10,8 @@ export interface ExplorerGeometryInput {
   onResize: (width: number) => void;
 }
 export interface ExplorerGeometry {
-  frameStyle: ComponentProps<typeof MobilePanelOverlay>["frameStyle"];
+  frameStyle?: ComponentProps<typeof MobilePanelOverlay>["frameStyle"];
+  staticFrameStyle?: StyleProp<ViewStyle>;
   panelStyle: StyleProp<ViewStyle>;
   resizeHandle: ReactNode;
   /**

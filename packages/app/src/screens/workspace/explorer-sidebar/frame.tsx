@@ -56,6 +56,7 @@ function ExplorerFrameBase({
       presentation={presentation}
       dockVisible={isOpen}
       frameStyle={geometry.frameStyle}
+      staticFrameStyle={geometry.staticFrameStyle}
       panelStyle={[{ backgroundColor: surfaceColor }, geometry.panelStyle]}
     >
       <View style={styles.content}>

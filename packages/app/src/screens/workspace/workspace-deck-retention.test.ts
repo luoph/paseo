@@ -49,6 +49,9 @@ describe("reconcileRetainedWorkspaceSelections", () => {
       resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 880 }),
     ).toBe(WORKSPACE_DECK_NATIVE_TABLET_RETENTION);
     expect(
+      resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 744 }),
+    ).toBe(WORKSPACE_DECK_NATIVE_TABLET_RETENTION);
+    expect(
       resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 700 }),
     ).toBe(1);
     expect(

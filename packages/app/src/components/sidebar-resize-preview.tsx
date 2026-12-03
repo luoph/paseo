@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { createContext, useMemo } from "react";
+import { createContext, useMemo, useSyncExternalStore } from "react";
 import { StyleSheet as RNStyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -7,9 +7,11 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import {
+  isSidebarResizeActive,
   resolveSidebarResizeLeadingShift,
   resolveSidebarResizeTrailingShift,
   SIDEBAR_RESIZE_SLAB,
+  subscribeSidebarResizeActivity,
 } from "@/components/sidebar-resize-activity";
 
 /**
@@ -64,7 +66,33 @@ interface SidebarResizeShiftProps {
  * translates. Two childless slabs, moved only by transform, fill the gap that opens on either side.
  * A 1px border and the grip ride on the dragged edge, which is the left edge of this pane.
  */
-export function SidebarResizeShift({
+export function SidebarResizeShift(props: SidebarResizeShiftProps) {
+  const active = useSyncExternalStore(
+    subscribeSidebarResizeActivity,
+    isSidebarResizeActive,
+    () => false,
+  );
+  if (!active) {
+    // While no sidebar is being dragged, mount plain Views so ReanimatedCommitHook does not clone
+    // the entire center workspace column or explorer dock on every unrelated React commit.
+    const hostStyle = props.layout === "fill" ? staticStyles.fillHost : staticStyles.shrinkHost;
+    const contentLayout =
+      props.layout === "fill" ? staticStyles.fillContent : staticStyles.shrinkContent;
+    const layerStyle: StyleProp<ViewStyle> = props.coverNeighbor
+      ? staticStyles.aboveNeighbor
+      : null;
+    return (
+      <View pointerEvents="box-none" style={[hostStyle, layerStyle]}>
+        <View pointerEvents="box-none" style={contentLayout}>
+          {props.children}
+        </View>
+      </View>
+    );
+  }
+  return <ActiveSidebarResizeShift {...props} />;
+}
+
+function ActiveSidebarResizeShift({
   preview,
   leadingFill,
   trailingFill,
@@ -140,18 +168,34 @@ export function SidebarResizeCommittedEdge({
   color: string;
   edge: "left" | "right";
 }) {
-  const opacityStyle = useAnimatedStyle(() => {
-    if (preview === null) return { opacity: 1 };
-    return { opacity: preview.visible.value ? 0 : 1 };
-  });
+  const active = useSyncExternalStore(
+    subscribeSidebarResizeActivity,
+    isSidebarResizeActive,
+    () => false,
+  );
+  const edgeStyle = edge === "left" ? staticStyles.committedLeft : staticStyles.committedRight;
+  if (!active || preview === null) {
+    return <View pointerEvents="none" style={[edgeStyle, { backgroundColor: color }]} />;
+  }
+  return <ActiveSidebarResizeCommittedEdge preview={preview} color={color} edgeStyle={edgeStyle} />;
+}
+
+function ActiveSidebarResizeCommittedEdge({
+  preview,
+  color,
+  edgeStyle,
+}: {
+  preview: SidebarResizePreviewValues;
+  color: string;
+  edgeStyle: ViewStyle;
+}) {
+  const opacityStyle = useAnimatedStyle(() => ({
+    opacity: preview.visible.value ? 0 : 1,
+  }));
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        edge === "left" ? staticStyles.committedLeft : staticStyles.committedRight,
-        { backgroundColor: color },
-        opacityStyle,
-      ]}
+      style={[edgeStyle, { backgroundColor: color }, opacityStyle]}
     />
   );
 }

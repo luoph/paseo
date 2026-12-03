@@ -15,20 +15,35 @@ import { useEffect, useRef, useState } from "react";
  */
 let activeResizes = 0;
 const endListeners = new Set<() => void>();
+const changeListeners = new Set<() => void>();
+
+function notifyChange(): void {
+  for (const listener of changeListeners) listener();
+}
 
 export function beginSidebarResize(): void {
   activeResizes += 1;
+  if (activeResizes === 1) notifyChange();
 }
 
 export function endSidebarResize(): void {
   if (activeResizes === 0) return;
   activeResizes -= 1;
   if (activeResizes > 0) return;
+  notifyChange();
   for (const listener of endListeners) listener();
 }
 
 export function isSidebarResizeActive(): boolean {
   return activeResizes > 0;
+}
+
+/** Calls `listener` when resize activity transitions between idle and active. */
+export function subscribeSidebarResizeActivity(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
 }
 
 /** Calls `listener` each time the last running drag ends. Returns the unsubscribe function. */

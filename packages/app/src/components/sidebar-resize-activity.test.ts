@@ -8,6 +8,7 @@ import {
   resolveSidebarResizePreviewOffset,
   resolveSidebarResizeTrailingShift,
   SIDEBAR_RESIZE_SLAB,
+  subscribeSidebarResizeActivity,
   subscribeSidebarResizeEnd,
 } from "@/components/sidebar-resize-activity";
 
@@ -53,6 +54,21 @@ describe("sidebar resize activity", () => {
     beginSidebarResize();
     endSidebarResize();
     expect(ends).toEqual([false]);
+  });
+
+  it("notifies activity subscribers on idle-to-active and active-to-idle transitions only", () => {
+    const transitions: boolean[] = [];
+    const unsubscribe = subscribeSidebarResizeActivity(() =>
+      transitions.push(isSidebarResizeActive()),
+    );
+    beginSidebarResize();
+    beginSidebarResize();
+    endSidebarResize();
+    endSidebarResize();
+    unsubscribe();
+    beginSidebarResize();
+    endSidebarResize();
+    expect(transitions).toEqual([true, false]);
   });
 });
 

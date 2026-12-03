@@ -141,25 +141,43 @@ export function useExplorerGeometry({
       width,
     ],
   );
+  // On native held-resize mode, the committed dock width updates via React state on drop, so
+  // passing a plain static width keeps MobilePanelOverlay on a plain View and out of
+  // ReanimatedCommitHook on every unrelated commit.
+  const staticFrameStyle = useMemo(
+    () => ({
+      width: overlay
+        ? containerWidth
+        : resolveExplorerSidebarFrameWidth({
+            width,
+            containerWidth,
+            overlay,
+            resizeEnabled,
+            resize: null,
+            resizeWidth: width,
+          }),
+    }),
+    [containerWidth, overlay, resizeEnabled, width],
+  );
   // Reanimated retains the last animated value when its style is removed. Keep this
-  // style attached across folding and explicitly size overlays to the workspace viewport.
+  // style attached on web where the dock width animates live during drags.
   const animatedWidthStyle = useAnimatedStyle(() => {
+    if (heldPreview) return {};
     if (overlay) return { width: containerWidth };
-    {
-      return {
-        width: resolveExplorerSidebarFrameWidth({
-          width,
-          containerWidth,
-          overlay,
-          resizeEnabled,
-          resize: resize.value,
-          resizeWidth: resizeWidth.value,
-        }),
-      };
-    }
-  }, [containerWidth, overlay, resizeEnabled, width]);
+    return {
+      width: resolveExplorerSidebarFrameWidth({
+        width,
+        containerWidth,
+        overlay,
+        resizeEnabled,
+        resize: resize.value,
+        resizeWidth: resizeWidth.value,
+      }),
+    };
+  }, [containerWidth, heldPreview, overlay, resizeEnabled, width]);
   return {
-    frameStyle: animatedWidthStyle,
+    frameStyle: heldPreview ? undefined : animatedWidthStyle,
+    staticFrameStyle: heldPreview ? staticFrameStyle : undefined,
     panelStyle: {
       paddingTop: insets.top + (overlay ? HEADER_TOP_PADDING_MOBILE : 0),
       paddingLeft: overlay ? insets.left : 0,

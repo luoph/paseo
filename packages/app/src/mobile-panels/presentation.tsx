@@ -17,6 +17,7 @@ interface MobilePanelOverlayProps {
   presentation?: "overlay" | "dock";
   dockVisible?: boolean;
   frameStyle?: ComponentProps<typeof Animated.View>["style"];
+  staticFrameStyle?: StyleProp<ViewStyle>;
   panelStyle?: StyleProp<ViewStyle>;
 }
 
@@ -28,6 +29,7 @@ export function MobilePanelOverlay({
   presentation = "overlay",
   dockVisible = false,
   frameStyle,
+  staticFrameStyle,
 }: MobilePanelOverlayProps) {
   const overlayOpen = useIsMobilePanelActive(panel);
   const docked = presentation === "dock";
@@ -71,7 +73,7 @@ export function MobilePanelOverlay({
         importantForAccessibility={isOpen ? "auto" : "no-hide-descendants"}
         nativeID={`${panel}-gesture-host-${hostId}`}
         pointerEvents={dockPointerEvents}
-        style={[styles.dock, !dockVisible && { display: "none" }]}
+        style={[styles.dock, staticFrameStyle, !dockVisible && { display: "none" }]}
       >
         {content}
       </View>
