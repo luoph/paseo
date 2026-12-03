@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useNavigation } from "expo-router/react-navigation";
-import { StyleSheet, View } from "react-native";
+import { Dimensions, StyleSheet, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { HostRouteBootstrapBoundary } from "@/components/host-route-bootstrap-boundary";
 import { RetainedPanel } from "@/components/retained-panel";
@@ -20,6 +20,7 @@ import {
   getWorkspaceSelectionKey,
   orderWorkspaceSelectionsForStableRender,
   reconcileRetainedWorkspaceSelections,
+  resolveWorkspaceDeckInactiveTtlMs,
   resolveWorkspaceDeckRetentionLimit,
   type RetainedWorkspaceSelection,
   resolveWorkspaceDeckEntries,
@@ -35,6 +36,7 @@ import {
   stripHostWorkspaceRouteEchoSearchFromBrowserUrlAfterCommit,
 } from "@/utils/host-route-browser";
 import { prepareWorkspaceTab } from "@/utils/prepare-workspace-tab";
+import { useIsCompactFormFactor } from "@/constants/layout";
 import { isNative, isWeb } from "@/constants/platform";
 import { RenderProfile } from "@/utils/render-profiler";
 
@@ -151,6 +153,19 @@ function WorkspaceDeck() {
   "use no memo";
 
   const activeSelection = useActiveWorkspaceSelection();
+  const isCompact = useIsCompactFormFactor();
+  const screen = Dimensions.get("screen");
+  const shortestSide = Math.min(screen.width, screen.height);
+  const maxMountedWorkspaces = resolveWorkspaceDeckRetentionLimit({
+    isNative,
+    isCompact,
+    shortestSide,
+  });
+  const inactiveTtlMs = resolveWorkspaceDeckInactiveTtlMs({
+    isNative,
+    isCompact,
+    shortestSide,
+  });
   const [retainedSelections, setRetainedSelections] = useState<RetainedWorkspaceSelection[]>(() =>
     activeSelection ? [{ selection: activeSelection, inactiveSince: null }] : [],
   );
@@ -167,9 +182,10 @@ function WorkspaceDeck() {
         currentEntries: retainedSelections,
         activeSelection,
         now: reconciliationNow,
-        maxMountedWorkspaces: resolveWorkspaceDeckRetentionLimit({ isNative }),
+        maxMountedWorkspaces,
+        inactiveTtlMs,
       }),
-    [activeSelection, reconciliationNow, retainedSelections],
+    [activeSelection, inactiveTtlMs, maxMountedWorkspaces, reconciliationNow, retainedSelections],
   );
   const renderedSelections = useMemo(
     () =>
@@ -194,6 +210,7 @@ function WorkspaceDeck() {
       entries: nextRetainedSelections,
       activeSelection,
       now: reconciliationNow,
+      inactiveTtlMs,
     });
     if (expirationDelay === null) {
       return;
@@ -204,12 +221,19 @@ function WorkspaceDeck() {
           currentEntries: current,
           activeSelection,
           now: Date.now(),
-          maxMountedWorkspaces: resolveWorkspaceDeckRetentionLimit({ isNative }),
+          maxMountedWorkspaces,
+          inactiveTtlMs,
         }),
       );
     }, expirationDelay + 1);
     return () => clearTimeout(timeout);
-  }, [activeSelection, nextRetainedSelections, reconciliationNow]);
+  }, [
+    activeSelection,
+    inactiveTtlMs,
+    maxMountedWorkspaces,
+    nextRetainedSelections,
+    reconciliationNow,
+  ]);
 
   return (
     <RenderProfile id="WorkspaceDeck">

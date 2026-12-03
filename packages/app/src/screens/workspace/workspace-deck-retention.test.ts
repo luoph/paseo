@@ -4,11 +4,14 @@ import {
   getNextWorkspaceDeckExpirationDelay,
   orderWorkspaceSelectionsForStableRender,
   reconcileRetainedWorkspaceSelections,
+  resolveWorkspaceDeckInactiveTtlMs,
   resolveWorkspaceDeckRetentionLimit,
   resolveWorkspaceDeckEntries,
   shouldKeepWorkspaceDeckEntryMounted,
   WORKSPACE_DECK_INACTIVE_TTL_MS,
   WORKSPACE_DECK_MAX_MOUNTED_WORKSPACES,
+  WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS,
+  WORKSPACE_DECK_NATIVE_TABLET_RETENTION,
 } from "@/screens/workspace/workspace-deck-retention";
 
 function workspace(workspaceId: string, serverId = "server"): ActiveWorkspaceSelection {
@@ -39,6 +42,39 @@ describe("reconcileRetainedWorkspaceSelections", () => {
     });
 
     expect(retainedWorkspaceIds(entries)).toEqual(["B"]);
+  });
+
+  it("keeps two workspaces warm with a short TTL on native tablets", () => {
+    expect(
+      resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 880 }),
+    ).toBe(WORKSPACE_DECK_NATIVE_TABLET_RETENTION);
+    expect(
+      resolveWorkspaceDeckRetentionLimit({ isNative: true, isCompact: false, shortestSide: 700 }),
+    ).toBe(1);
+    expect(
+      resolveWorkspaceDeckInactiveTtlMs({ isNative: true, isCompact: false, shortestSide: 880 }),
+    ).toBe(WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS);
+    expect(
+      resolveWorkspaceDeckInactiveTtlMs({ isNative: true, isCompact: true, shortestSide: 400 }),
+    ).toBe(WORKSPACE_DECK_INACTIVE_TTL_MS);
+
+    const entries = reconcileRetainedWorkspaceSelections({
+      currentEntries: [retained("A", null), retained("B", 1_000)],
+      activeSelection: workspace("C"),
+      now: 2_000,
+      maxMountedWorkspaces: WORKSPACE_DECK_NATIVE_TABLET_RETENTION,
+      inactiveTtlMs: WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS,
+    });
+    expect(retainedWorkspaceIds(entries)).toEqual(["C", "A"]);
+
+    const expired = reconcileRetainedWorkspaceSelections({
+      currentEntries: entries,
+      activeSelection: workspace("C"),
+      now: 2_000 + WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS,
+      maxMountedWorkspaces: WORKSPACE_DECK_NATIVE_TABLET_RETENTION,
+      inactiveTtlMs: WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS,
+    });
+    expect(retainedWorkspaceIds(expired)).toEqual(["C"]);
   });
 
   it("retains the desktop deck limit on web", () => {

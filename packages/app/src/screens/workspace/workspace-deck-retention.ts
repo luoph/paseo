@@ -2,14 +2,50 @@ import type { ActiveWorkspaceSelection } from "@/stores/navigation-active-worksp
 
 export const WORKSPACE_DECK_MAX_MOUNTED_WORKSPACES = 10;
 export const WORKSPACE_DECK_INACTIVE_TTL_MS = 10 * 60 * 1000;
+/** Shortest side of the screen (in layout points) above which a native tablet keeps one warm previous workspace. */
+export const WORKSPACE_DECK_TABLET_MIN_SIDE = 800;
+/** Keep the active workspace plus the immediately previous workspace warm on native tablets. */
+export const WORKSPACE_DECK_NATIVE_TABLET_RETENTION = 2;
+/** Evict inactive native tablet workspaces quickly so memory stays bounded on 8 GB devices. */
+export const WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS = 2 * 60 * 1000;
 
 export interface RetainedWorkspaceSelection {
   selection: ActiveWorkspaceSelection;
   inactiveSince: number | null;
 }
 
-export function resolveWorkspaceDeckRetentionLimit(input: { isNative: boolean }): number {
-  return input.isNative ? 1 : WORKSPACE_DECK_MAX_MOUNTED_WORKSPACES;
+export function isNativeTabletWorkspaceDeck(input: {
+  isNative: boolean;
+  isCompact?: boolean;
+  shortestSide?: number;
+}): boolean {
+  return (
+    input.isNative &&
+    input.isCompact === false &&
+    typeof input.shortestSide === "number" &&
+    input.shortestSide >= WORKSPACE_DECK_TABLET_MIN_SIDE
+  );
+}
+
+export function resolveWorkspaceDeckRetentionLimit(input: {
+  isNative: boolean;
+  isCompact?: boolean;
+  shortestSide?: number;
+}): number {
+  if (!input.isNative) {
+    return WORKSPACE_DECK_MAX_MOUNTED_WORKSPACES;
+  }
+  return isNativeTabletWorkspaceDeck(input) ? WORKSPACE_DECK_NATIVE_TABLET_RETENTION : 1;
+}
+
+export function resolveWorkspaceDeckInactiveTtlMs(input: {
+  isNative: boolean;
+  isCompact?: boolean;
+  shortestSide?: number;
+}): number {
+  return isNativeTabletWorkspaceDeck(input)
+    ? WORKSPACE_DECK_NATIVE_TABLET_INACTIVE_TTL_MS
+    : WORKSPACE_DECK_INACTIVE_TTL_MS;
 }
 
 interface ReconcileRetainedWorkspaceSelectionsInput {

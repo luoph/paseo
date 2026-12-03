@@ -1,4 +1,5 @@
 import { memo, useId, useMemo, useRef, useState, type ComponentProps } from "react";
+import { Platform } from "react-native";
 import { EnrichedMarkdownText, type LinkPressEvent } from "react-native-enriched-markdown";
 import { withUnistyles } from "react-native-unistyles";
 import {
@@ -278,6 +279,7 @@ const MarkdownPart = memo(function MarkdownPart({
                 uniProps={pickMarkdownStyle(compact, muted)}
                 flavor="github"
                 selectable={selectable}
+                textBreakStrategy={Platform.OS === "android" ? "simple" : undefined}
                 md4cFlags={resolveMd4cFlags(softBreaks, math)}
                 linkRecognition={linkRecognition}
                 enableTaskListItemToggle={false}
